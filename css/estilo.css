@@ -253,6 +253,18 @@ dialog{border:0;padding:0;color:var(--tinta);background:var(--papel)}dialog::bac
   .bandeja{padding-left:14px;gap:4px}.bandeja .bt{padding:0 14px}
 }
 @media(max-height:480px){.topo{position:static}.filtros{top:0}.palco{height:86dvh}}
+/* planta no celular: tela inteira, título sobre o desenho (a mesma medida está em TELA_CEL, no app.js) */
+@media (max-width:859px),(max-height:500px) and (max-width:1000px){
+  .caixa-planta{inset:0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border-radius:0;overflow:hidden;background:var(--mar);overscroll-behavior:none}
+  .caixa-planta .planta-corpo{height:100%}.planta-corpo>p{height:100%;display:grid;place-content:center;padding:24px;color:#fff;text-align:center}
+  .caixa-planta .caixa-topo{position:absolute;z-index:3;inset:0 0 auto;margin:0;gap:12px;pointer-events:none;color:var(--tinta);padding:calc(10px + env(safe-area-inset-top,0px)) 12px 20px calc(18px + env(safe-area-inset-left,0px));background:linear-gradient(rgb(var(--pi-faixa,15,85,99)) 74%,rgba(var(--pi-faixa,15,85,99),0))}
+  .caixa-planta .no-escuro,.caixa-planta .caixa-topo:not([style]){color:#fff}
+  .caixa-planta .caixa-topo h2{flex:1;min-width:0;font-size:25px;font-weight:400;letter-spacing:-.02em;line-height:1.2;text-wrap:nowrap}
+  .caixa-planta h2 span{display:block;overflow:hidden;text-overflow:ellipsis}.caixa-planta h2 .pl-d{font-size:16px;font-weight:460;letter-spacing:0;line-height:1.35}
+  .caixa-planta .ic{flex:none;width:48px;height:48px;border:0;background:var(--papel);color:var(--tinta);pointer-events:auto}
+}
+@media (max-width:359px){.caixa-planta .caixa-topo h2{font-size:22px}}
+@media (orientation:landscape) and (max-height:500px) and (max-width:1000px){.caixa-planta .caixa-topo{right:calc(330px + env(safe-area-inset-right,0px))}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}
 html:not(.js) :is(.cidade .linha-predios,.hora,.filtros,.ordem,.lugar,.uso,.guardar){display:none}
 html:not(.js) .cidade{min-height:0;padding-bottom:0}html:not(.js) .cidade-texto{padding-bottom:48px}

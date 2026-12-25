@@ -255,7 +255,7 @@ function monta(id) {
   $('.posicao', ap).textContent = `${pos + 1} de ${fila.length}`; $$('.passo', ap).forEach(b => b.hidden = fila.length < 2);
   const g = sel.includes(id), corpo = $('.folha-corpo', ap);
   corpo.innerHTML = `<h2 tabindex="-1" id="ap-nome">${esc(i.nome)}</h2><p class="onde">${esc([i.endereco, i.bairro].filter(Boolean).join(', '))}</p><p class="preco">${preco(i)}</p>${i.resumo ? `<p class="resumo">${esc(i.resumo)}</p>` : ''}
-  <dl class="fatos">${fato(faixa(i.area_m2, i.area_max_m2, ' m²'), 'Área')}${fato(quartos(i), (i.quartos_max || i.quartos) === 1 && i.quartos ? 'Quarto' : 'Quartos')}${fato(i.suites || null, i.suites === 1 ? 'Suíte' : 'Suítes')}${fato(i.banheiros, i.banheiros === 1 ? 'Banheiro' : 'Banheiros')}${fato(i.vagas, i.vagas === 1 ? 'Vaga' : 'Vagas')}${fato(i.andares, 'Andares')}${fato(SIT[i.situacao], 'Situação')}</dl>
+  <dl class="fatos">${fato(faixa(i.area_m2, i.area_max_m2, ' m²'), 'Área')}${fato(quartos(i), (i.quartos_max || i.quartos) === 1 && i.quartos ? 'Quarto' : 'Quartos')}${fato(i.suites ? faixa(i.suites, i.suites_max) : null, i.suites === 1 && !i.suites_max ? 'Suíte' : 'Suítes')}${fato(i.banheiros, i.banheiros === 1 ? 'Banheiro' : 'Banheiros')}${fato(i.vagas, i.vagas === 1 ? 'Vaga' : 'Vagas')}${fato(i.andares, 'Andares')}${fato(SIT[i.situacao], 'Situação')}</dl>
   <div class="acoes">${i.planta ? `<button class="bt" data-planta="${esc(id)}">Explorar a planta</button>` : ''}<button class="bt${i.planta ? ' bt-claro' : ''}" data-visita="${esc(id)}">Falar com o corretor</button><button class="bt bt-claro" data-guarda="${esc(id)}" aria-pressed="${g}">${g ? 'Guardado' : 'Guardar'}</button></div>
   <div class="leituras">${prazo(i)}${precoMetro(i)}</div>
   ${i.lazer?.length ? `<h3>No condomínio</h3><p>${esc(i.lazer.join(', ').replace(/^./, c => c.toUpperCase()))}.</p>` : ''}${i.perto?.length ? `<h3>Por perto</h3><ul>${i.perto.map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
@@ -271,17 +271,25 @@ ap.addEventListener('keydown', e => { if (e.key === 'ArrowRight') passo(1); if (
 
 /* ---------- planta interativa: só carrega quando alguém abre ---------- */
 const dp = $('.caixa-planta'), corpoP = $('.planta-corpo'); let modelo, pedidoP = 0;
+/* No celular a planta toma a tela inteira, e o botão voltar fecha a planta em vez de sair da página. */
+const TELA_CEL = matchMedia('(max-width:859px),(max-height:500px) and (max-width:1000px)'), vp = $('meta[name=viewport]'), vpAntes = vp.content; let naPilha = false, voltando = null;
+const titulo = n => { const [a, ...r] = n.split(', '); if (!TELA_CEL.matches) return $('#pl-t').textContent = n; $('#pl-t').innerHTML = `<span>${esc(a)}</span>${r.length ? `<span class="pl-d">${esc(r.join(', '))}</span>` : ''}`; };
+const montaPlanta = (id, estado = {}) => { corpoP.innerHTML = ''; titulo(PLANTAS[id].nome || por(id).nome); const c = $('.caixa-topo', dp); c.removeAttribute('style'); c.classList.remove('no-escuro'); modelo = PlantaInterativa.monta(corpoP, PLANTAS[id], TELA_CEL.matches ? { celular: true, cabecalho: c, ...estado } : estado); modelo.id = id; };
+addEventListener('popstate', () => { if (voltando) { voltando(); voltando = null; return; } if (naPilha) { naPilha = false; if (dp.open) dp.close(); } });
+TELA_CEL.addEventListener('change', () => { if (!dp.open || !modelo) return; const { id } = modelo, e = modelo.estado(); modelo.desmonta(); montaPlanta(id, e); if (e.comodo) modelo.escolhe(e.comodo); });
 const carrega = (tag, props) => new Promise((ok, erro) => { const e = Object.assign(document.createElement(tag), props); e.onload = ok; e.onerror = () => { e.remove(); erro(); }; document.head.append(e); });
 async function abrePlanta(id) {
-  const i = por(id), vez = ++pedidoP; $('#pl-t').textContent = i.nome; corpoP.innerHTML = '<p>Abrindo a planta.</p>'; dp.showModal(); $('#pl-t').focus({ preventScroll: true });
+  const i = por(id), vez = ++pedidoP; if (voltando) await new Promise(ok => { const f = voltando; voltando = () => { f(); ok(); }; }); if (vez !== pedidoP) return;
+  if (TELA_CEL.matches) { history.pushState({ planta: id }, ''); naPilha = true; vp.content = vpAntes + ',viewport-fit=cover'; }
+  titulo(i.nome); corpoP.innerHTML = '<p>Abrindo a planta.</p>'; dp.showModal(); $('#pl-t').focus({ preventScroll: true });
   try {
     if (!window.PlantaInterativa) await Promise.all([carrega('link', { rel: 'stylesheet', href: 'planta/planta-interativa.css' }), carrega('script', { src: 'planta/planta-interativa.js' })]);
     if (!window.PLANTAS?.[id]) await carrega('script', { src: `planta/${encodeURIComponent(id)}.js` });
     if (vez !== pedidoP || !dp.open) return;
-    $('#pl-t').textContent = PLANTAS[id].nome || i.nome; corpoP.innerHTML = ''; modelo = PlantaInterativa.monta(corpoP, PLANTAS[id], {});
+    montaPlanta(id);
   } catch { if (vez === pedidoP) corpoP.innerHTML = '<p>A planta não abriu. Confira a internet, feche e tente de novo.</p>'; }
 }
-dp.addEventListener('close', () => { pedidoP++; modelo?.desmonta(); modelo = null; corpoP.innerHTML = ''; });
+dp.addEventListener('close', () => { pedidoP++; modelo?.desmonta(); modelo = null; corpoP.innerHTML = ''; vp.content = vpAntes; if (naPilha) { naPilha = false; voltando = () => {}; history.back(); } });
 
 /* ---------- seleção, comparação e pedido ---------- */
 const bandeja = $('.bandeja'), cmp = $('#comparar'), ped = $('#pedido');

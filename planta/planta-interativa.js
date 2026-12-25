@@ -6,6 +6,11 @@ const PI = Math.PI, GR = PI / 180, CORTE = 1.45, LAT = -3.73, LON = -38.5, FUSO 
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const AVISO = '<b>Uma prévia para imaginar o espaço.</b> Este modelo foi redesenhado a partir da planta divulgada pela construtora e não é uma cópia exata do imóvel. Medidas, acabamentos, móveis e vista podem mudar na unidade pronta.';
 const AVISO_SOL = 'O sol é calculado para Fortaleza, no dia 15 do mês e na hora escolhidos. Prédios vizinhos, outras partes do prédio, nuvens e o andar não entram na conta.';
+const SEM_MEDIDAS = { // planta publicada sem largura e comprimento: o visitante precisa saber
+  total: 'A planta não traz as medidas dos cômodos. As que aparecem aqui são aproximadas.',
+  areas: 'A planta só traz a área dos cômodos. Larguras e comprimentos são aproximados.',
+};
+const CURTO = { total: 'As medidas dos cômodos são aproximadas.', areas: 'Larguras e comprimentos são aproximados.' }; // as mesmas frases, para o rodapé do celular
 const AVISO_TESTE = 'Apartamento fictício, criado só para testar o modelo. Não corresponde a nenhum imóvel.';
 const CONVITE = '<p>Toque num cômodo para ver as medidas.</p>';
 const lim = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
@@ -382,88 +387,131 @@ function planoSVG(P) {
 }
 
 /* ---------- componente ---------- */
-const IC = { esq: 'M4 9a8 8 0 1 1-1 5M4 3v6h6', dir: 'M20 9a8 8 0 1 0 1 5M20 3v6h-6', mais: 'M12 5v14M5 12h14', menos: 'M5 12h14', quadro: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5' };
+const IC = { esq: 'M4 9a8 8 0 1 1-1 5M4 3v6h6', dir: 'M20 9a8 8 0 1 0 1 5M20 3v6h-6', mais: 'M12 5v14M5 12h14', menos: 'M5 12h14', quadro: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', antes: 'M15 5l-7 7 7 7', depois: 'M9 5l7 7-7 7', ajustes: 'M4 8h9M19 8h1M4 16h1M11 16h9M16 5.5v5M8 13.5v5', toca: 'M8 5.5v13l10.5-6.5z', para: 'M8.5 6v12M15.5 6v12' };
 const ic = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[k]}"/></svg>`;
 const vivos = new Map; let serie = 0;
 
 function monta(el, d, op = {}) {
   desmonta(el);
-  const id = 'pi' + (++serie), P = comTeto(prepara(d));
+  const cel = !!op.celular, id = 'pi' + (++serie), P = comTeto(prepara(d));
   const temNorte = typeof d.norte === 'number', calmo = matchMedia('(prefers-reduced-motion: reduce)'), fim = new AbortController, sinal = { signal: fim.signal };
   const totalMoveis = (d.moveis || []).length, agora = new Date().getMonth(), fonte = d.fonte;
-  el.classList.add('pi'); if (op.toque === 'livre') el.classList.add('pi-livre');
-  el.innerHTML = `<div class="pi-palco">
+  el.classList.add('pi'); const extra = [d.outra_tipologia && esc(d.outra_tipologia), SEM_MEDIDAS[d.sem_medidas]].filter(Boolean).join(' '); el.classList.toggle('pi-extra', !!extra); el.classList.toggle('pi-outra', !!d.outra_tipologia); if (op.toque === 'livre' || cel) el.classList.add('pi-livre'); el.classList.toggle('pi-cel', cel);
+  const curto = [esc(d.outra_tipologia_curta || d.outra_tipologia || ''), CURTO[d.sem_medidas]].filter(Boolean).join(' ');
+  /* Celular: uma tela só. O desenho ocupa tudo, e o painel de baixo troca de conteúdo em vez de empilhar. */
+  const telaCel = () => `<div class="pi-palco">
+    <canvas class="pi-tela" tabindex="0" role="application" aria-label="Planta interativa: ${esc(d.nome)}" aria-describedby="${id}-ajuda"></canvas>
+    <svg class="pi-cotas" aria-hidden="true"></svg><div class="pi-nomes" aria-hidden="true"></div>
+    <p class="pi-dica" aria-hidden="true">Arraste para girar. Dois dedos aproximam.</p>
+    <div class="pi-modo" role="group" aria-label="Modo de ver"><button type="button" data-modo="0" aria-pressed="true">Planta</button><button type="button" data-modo="1" aria-pressed="false">Em 3D</button></div>
+    ${temNorte ? '<div class="pi-norte" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M24 3l6 9H18z"/></svg><span>N</span></div>' : ''}
+    <button type="button" class="pi-abre-ajustes" aria-expanded="false" aria-controls="${id}-aj" aria-label="Girar, aproximar${totalMoveis ? ' e móveis' : ''}">${ic('ajustes')}</button>
+    <div class="pi-ajustes" id="${id}-aj" hidden><div class="pi-botoes" role="group" aria-label="Mover o modelo"><button type="button" data-faz="esq" aria-label="Girar para a esquerda">${ic('esq')}</button><button type="button" data-faz="dir" aria-label="Girar para a direita">${ic('dir')}</button><button type="button" data-faz="mais" aria-label="Aproximar">${ic('mais')}</button><button type="button" data-faz="menos" aria-label="Afastar">${ic('menos')}</button><button type="button" data-faz="quadro" aria-label="Ver o apartamento inteiro">${ic('quadro')}</button></div>${totalMoveis ? '<label class="pi-chave"><input type="checkbox" role="switch" checked><span>Móveis em escala</span></label>' : ''}</div></div>
+  <div class="pi-painel"><div class="pi-abas" role="tablist" aria-label="Conteúdo do painel">${[['comodos', 'Cômodos'], ['luz', 'Luz'], ['sobre', 'Sobre']].map(([k, n], i) => `<button type="button" role="tab" id="${id}-a-${k}" aria-controls="${id}-p-${k}" data-aba="${k}" aria-selected="${!i}" tabindex="${i ? -1 : 0}">${n}</button>`).join('')}</div>
+    <div class="pi-conteudo">
+    <section role="tabpanel" id="${id}-p-comodos" aria-labelledby="${id}-a-comodos" data-painel="comodos"><div class="pi-ficha"><div class="pi-cartao" role="status"></div><div class="pi-passos"><button type="button" data-passa="-1" aria-label="Cômodo anterior">${ic('antes')}</button><button type="button" data-passa="1" aria-label="Próximo cômodo">${ic('depois')}</button></div></div>
+      <div class="pi-fita" role="group" aria-label="Escolher cômodo">${P.comodos.map((c, i) => `<button type="button" data-c="${i}" aria-pressed="false">${esc(c.nome)}</button>`).join('')}</div></section>
+    <section role="tabpanel" id="${id}-p-luz" aria-labelledby="${id}-a-luz" data-painel="luz" hidden tabindex="0">${temNorte ? `<div class="pi-hora"><div class="pi-linha"><button type="button" class="pi-toca" aria-label="Ver o dia passar">${ic('toca')}</button><label for="${id}-h" class="pi-oculto">Hora do dia</label><output for="${id}-h"></output><label for="${id}-m" class="pi-oculto">Mês</label><select id="${id}-m">${MESES.map((m, i) => `<option value="${i}"${i === (op.mes ?? agora) ? ' selected' : ''}>${m}</option>`).join('')}</select></div><input id="${id}-h" type="range" min="5.5" max="19.5" step=".25" value="${op.hora || 7.5}"><p><span class="pi-bate" aria-live="polite"></span>${d.norte_deduzido ? ' <b>Orientação deduzida pela rua.</b>' : ''}</p></div>` : '<p class="pi-neutra"><b>Luz neutra.</b> Não achamos informação segura sobre o lado para onde este apartamento está virado. Por isso a luz do modelo é neutra e não mostra onde o sol bate.</p>'}</section>
+    <section role="tabpanel" id="${id}-p-sobre" aria-labelledby="${id}-a-sobre" data-painel="sobre" hidden tabindex="0"><p class="pi-aviso">${d.ficticio ? AVISO_TESTE : (fonte && fonte.portal ? AVISO.replace('divulgada pela construtora', 'publicada em um portal de imóveis') : AVISO) + (extra ? ` <b>${extra}</b>` : '')}</p>
+      <div class="pi-avisos"><p>“Cerca de” indica medida aproximada, tirada do desenho, e não um número escrito na planta.${totalMoveis ? ' Os móveis são sugestão e não fazem parte do imóvel.' : ''}${temNorte ? ' A altura das janelas é aproximada, e isso muda um pouco até onde o sol entra.' : ''}</p>${temNorte && d.norte_origem && !d.ficticio ? `<p>Posição do sol: ${esc(d.norte_origem)}</p>` : ''}${d.observacao ? `<p>${esc(d.observacao)}</p>` : ''}${fonte && /^https?:/.test(fonte.url) ? `<p>Planta original: <a href="${esc(fonte.url)}" target="_blank" rel="noopener noreferrer">${esc(fonte.nome)}</a>${fonte.consultado_em ? `, consultada em ${esc(fonte.consultado_em.split('-').reverse().join('/'))}` : ''}.</p>` : ''}${temNorte ? `<p>${AVISO_SOL}</p>` : ''}</div>
+      <div class="pi-lista"><h3>Todas as medidas</h3>${d.area_privativa ? `<p>Área privativa: ${num(d.area_privativa, d.area_privativa % 1 ? 2 : 0)} m²</p>` : ''}<ul>${P.comodos.map((c, i) => `<li><button type="button" data-c="${i}" aria-pressed="false"><b>${esc(c.nome)}</b><span>${c.txtMed ? c.txtMed + '<br>' : ''}${c.txtArea}${c.nota && d.comodos[i].nota ? `</span><small>${esc(c.nota)}</small>` : '</span>'}</button></li>`).join('')}</ul></div>
+      <p id="${id}-ajuda" class="pi-ajuda">Arraste para girar. Aproxime com dois dedos ou com os botões. No teclado: setas giram, + e − aproximam, 0 mostra tudo.</p></section></div>
+    <button type="button" class="pi-rodape" data-aba="sobre">${d.ficticio ? AVISO_TESTE : `Prévia: o imóvel pronto pode ser diferente.`} <u>Ler<i> aviso</i></u>${curto ? ` <b>${curto}</b>` : ''}</button></div>`;
+  el.innerHTML = cel ? telaCel() : `<div class="pi-palco">
     <canvas class="pi-tela" tabindex="0" role="application" aria-label="Planta interativa: ${esc(d.nome)}" aria-describedby="${id}-ajuda"></canvas>
     <svg class="pi-cotas" aria-hidden="true"></svg><div class="pi-nomes" aria-hidden="true"></div>
     <div class="pi-modo" role="group" aria-label="Modo de ver"><button type="button" data-modo="0" aria-pressed="true">Planta</button><button type="button" data-modo="1" aria-pressed="false">Em 3D</button></div>
     ${temNorte ? '<div class="pi-norte" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M24 3l6 9H18z"/></svg><span>N</span></div>' : ''}
     <div class="pi-botoes" role="group" aria-label="Mover o modelo"><button type="button" data-faz="esq" aria-label="Girar para a esquerda">${ic('esq')}</button><button type="button" data-faz="dir" aria-label="Girar para a direita">${ic('dir')}</button><button type="button" data-faz="mais" aria-label="Aproximar">${ic('mais')}</button><button type="button" data-faz="menos" aria-label="Afastar">${ic('menos')}</button><button type="button" data-faz="quadro" aria-label="Ver o apartamento inteiro">${ic('quadro')}</button></div></div>
-  <p class="pi-aviso">${d.ficticio ? AVISO_TESTE : AVISO}</p>
+  <p class="pi-aviso${extra ? ' pi-longo' : ''}">${d.ficticio ? AVISO_TESTE : (fonte && fonte.portal ? AVISO.replace('divulgada pela construtora', 'publicada em um portal de imóveis') : AVISO) + (extra ? ` <b>${extra}</b>` : '')}</p>
   <div class="pi-cartao" role="status"></div>
   <div class="pi-lado"><div class="pi-controles">
-    ${temNorte ? `<div class="pi-hora"><div class="pi-linha"><label for="${id}-h">Luz do dia</label><output for="${id}-h"></output></div><input id="${id}-h" type="range" min="5.5" max="19.5" step=".25" value="${op.hora || 7.5}"><div class="pi-linha"><label for="${id}-m">Mês</label><select id="${id}-m">${MESES.map((m, i) => `<option value="${i}"${i === (op.mes ?? agora) ? ' selected' : ''}>${m}</option>`).join('')}</select></div><p class="pi-bate" aria-live="polite"></p>${d.norte_deduzido ? '<p class="pi-nota"><b>Orientação deduzida pela rua.</b></p>' : ''}<p class="pi-nota">${AVISO_SOL}</p></div>` : '<p class="pi-nota">A construtora não informa para que lado este apartamento está virado. Por isso a luz do modelo é neutra e não mostra onde o sol bate.</p>'}
+    ${temNorte ? `<div class="pi-hora"><div class="pi-linha"><label for="${id}-h">Luz do dia</label><output for="${id}-h"></output></div><input id="${id}-h" type="range" min="5.5" max="19.5" step=".25" value="${op.hora || 7.5}"><div class="pi-linha"><label for="${id}-m">Mês</label><select id="${id}-m">${MESES.map((m, i) => `<option value="${i}"${i === (op.mes ?? agora) ? ' selected' : ''}>${m}</option>`).join('')}</select></div><p class="pi-bate" aria-live="polite"></p>${d.norte_deduzido ? '<p class="pi-nota"><b>Orientação deduzida pela rua.</b></p>' : ''}<p class="pi-nota">${AVISO_SOL}</p></div>` : '<p class="pi-nota">Não achamos informação segura sobre o lado para onde este apartamento está virado. Por isso a luz do modelo é neutra e não mostra onde o sol bate.</p>'}
     ${totalMoveis ? `<label class="pi-chave"><input type="checkbox" role="switch" checked><span>Móveis em escala</span></label>` : ''}</div>
-    <div class="pi-lista"><h3>Cômodos</h3>${d.area_privativa ? `<p>Área privativa: ${num(d.area_privativa)} m²</p>` : ''}<ul>${P.comodos.map((c, i) => `<li><button type="button" data-c="${i}" aria-pressed="false"><b>${esc(c.nome)}</b><span>${c.txtMed ? c.txtMed + '<br>' : ''}${c.txtArea}${c.nota && d.comodos[i].nota ? `</span><small>${esc(c.nota)}</small>` : '</span>'}</button></li>`).join('')}</ul></div>
+    <div class="pi-lista"><h3>Cômodos</h3>${d.area_privativa ? `<p>Área privativa: ${num(d.area_privativa, d.area_privativa % 1 ? 2 : 0)} m²</p>` : ''}<ul>${P.comodos.map((c, i) => `<li><button type="button" data-c="${i}" aria-pressed="false"><b>${esc(c.nome)}</b><span>${c.txtMed ? c.txtMed + '<br>' : ''}${c.txtArea}${c.nota && d.comodos[i].nota ? `</span><small>${esc(c.nota)}</small>` : '</span>'}</button></li>`).join('')}</ul></div>
     <div class="pi-avisos"><p>“Cerca de” indica medida aproximada, tirada do desenho, e não um número escrito na planta.${totalMoveis ? ' Os móveis são sugestão e não fazem parte do imóvel.' : ''}${temNorte ? ' A altura das janelas é aproximada, e isso muda um pouco até onde o sol entra.' : ''}</p>${temNorte && d.norte_origem && !d.ficticio ? `<p>Posição do sol: ${esc(d.norte_origem)}</p>` : ''}${d.observacao ? `<p>${esc(d.observacao)}</p>` : ''}${fonte && /^https?:/.test(fonte.url) ? `<p>Planta original: <a href="${esc(fonte.url)}" target="_blank" rel="noopener noreferrer">${esc(fonte.nome)}</a>${fonte.consultado_em ? `, consultada em ${esc(fonte.consultado_em.split('-').reverse().join('/'))}` : ''}.</p>` : ''}
     <p id="${id}-ajuda" class="pi-ajuda">Arraste para girar. Aproxime com dois dedos ou com os botões. No teclado: setas giram, + e − aproximam, 0 mostra tudo.</p></div></div>`;
   const $ = s => el.querySelector(s), $$ = s => [...el.querySelectorAll(s)], palco = $('.pi-palco'), tela = $('.pi-tela'), cotas = $('.pi-cotas'), nomes = $('.pi-nomes'), cartao = $('.pi-cartao');
-  cartao.innerHTML = CONVITE; nomes.innerHTML = P.comodos.map(c => `<span>${esc(c.curto || c.nome)}</span>`).join(''); const rot = [...nomes.children];
+  const convite = cel ? `<b>Toque num cômodo</b><span>${d.area_privativa ? `Área privativa: ${num(d.area_privativa, d.area_privativa % 1 ? 2 : 0)} m².` : 'As medidas aparecem aqui.'}</span>` : CONVITE;
+  cartao.innerHTML = convite; nomes.innerHTML = P.comodos.map(c => `<span>${esc(c.curto || c.nome)}</span>`).join(''); const rot = [...nomes.children];
 
+  let subiu = 0, sobe = 0, sobeDe = { v: 0, t: 0 }, folga = { l: 35, r: 35, t: 75, b: 75 }, estreito = false; // espaço do palco ocupado por botões, em px
   const [x0, z0, x1, z1] = P.lim, C = [(x0 + x1) / 2, .4, (z0 + z1) / 2], FOV = Math.tan(13 * GR);
   let W = 1, H = 1, base = 0, girou = false, suja = 0, morto = false, pintor = null, VP = null, escolhido = -1, modo = 0, anim = null, luzAnim = null;
   const cam = { yaw: 0, pitch: PI / 2, zoom: 1, ax: C[0], az: C[2], ergue: 0 }, luz = { hora: temNorte ? +(op.hora || 7.5) : 10, mes: op.mes ?? agora, moveis: totalMoveis > 0 };
   const eixos = (yaw = cam.yaw, pitch = cam.pitch) => { const s = Math.sin(yaw), c = Math.cos(yaw), sp = Math.sin(pitch), cp = Math.cos(pitch), r = [c, 0, -s], f = [-cp * s, -sp, -cp * c]; return { r, f, u: [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]] }; };
   const enquadra = (yaw, pitch) => { // distância e deslocamento para o apartamento ocupar o centro do palco
-    const { r, u, f } = eixos(yaw, pitch), mx = 1 - Math.min(70, W * .13) / W, my = 1 - 150 / H; let D = 24, s;
+    const { r, u, f } = eixos(yaw, pitch), fb = folga.b + subiu, mx = 1 - (folga.l + folga.r) / W, my = Math.max(.12, 1 - (folga.t + fb) / H); let D = 24, s;
     for (let k = 0; k < 6; k++) { s = [9, -9, 9, -9]; for (const x of [x0 - .1, x1 + .1]) for (const z of [z0 - .1, z1 + .1]) for (const y of [0, CORTE * cam.ergue]) { const v = [x - C[0], y - C[1], z - C[2]], p = D + ponto(v, f), a = ponto(v, r) / p / (FOV * W / H), b = ponto(v, u) / p / FOV; s = [Math.min(s[0], a), Math.max(s[1], a), Math.min(s[2], b), Math.max(s[3], b)]; } D *= Math.max((s[1] - s[0]) / 2 / mx, (s[3] - s[2]) / 2 / my); }
-    return { D, sx: (s[0] + s[1]) / 2, sy: (s[2] + s[3]) / 2 };
+    return { D, sx: (s[0] + s[1]) / 2, sy: (s[2] + s[3]) / 2, lx: -(folga.l - folga.r) / W, ly: -(fb - folga.t) / H };
   };
   const pede = () => { if (!suja && !morto) suja = requestAnimationFrame(quadro); };
   function projeta(x, y, z) { const m = VP, w = m[3] * x + m[7] * y + m[11] * z + m[15]; return [(m[0] * x + m[4] * y + m[8] * z + m[12]) / w * W / 2 + W / 2, H / 2 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w * H / 2]; }
   function noChao(px, py) { const { r, u, f } = eixos(), a = (px / W * 2 - 1 + cam.sx) * FOV * W / H, b = (1 - py / H * 2 + cam.sy) * FOV, v = f.map((k, i) => k + r[i] * a + u[i] * b), o = cam.olho, t = -o[1] / v[1]; return [o[0] + v[0] * t, o[2] + v[2] * t]; }
 
-  function estadoLuz() {
+  function estadoLuz(hora = luz.hora) {
     if (!temNorte) return { dir: [-.45, .78, .43], forca: 1.05, corSol: [1, .96, .9], corCeu: [.72, .73, .74], noite: 0, neutro: true, dia: 1 };
-    const s = sol(luz.mes, luz.hora), g = s.alt / GR, q = lim((g + 1) / 9, 0, 1), dia = lim((g + 8) / 16, 0, 1), quente = lim(1 - g / 32, 0, 1), noite = lim((3 - g) / 9, 0, 1), dir = dirSol({ az: s.az, alt: Math.max(s.alt, .02) }, d.norte);
+    const s = sol(luz.mes, hora), g = s.alt / GR, q = lim((g + 1) / 9, 0, 1), dia = lim((g + 8) / 16, 0, 1), quente = lim(1 - g / 32, 0, 1), noite = lim((3 - g) / 9, 0, 1), dir = dirSol({ az: s.az, alt: Math.max(s.alt, .02) }, d.norte);
     return { dir, forca: q * mix(2, 1.8, quente), corSol: [1, mix(.94, .66, quente), mix(.84, .36, quente)], corCeu: [mix(.1, .93, dia), mix(.14, .92, dia), mix(.2, .9, dia)], noite, neutro: false, dia, quente };
   }
+  let contou = 0, tocando = 0, ceu = [139, 176, 188], diaDe = -1, faixa = '';
+  function topo() { // título sobre o céu: letra clara no escuro, escura no claro
+    if (!op.cabecalho) return; const c = cam.ergue > .5 ? ceu : [15, 85, 99], L = ponto([.2126, .7152, .0722], c.map(v => Math.pow(v / 255, 2.2))), claro = L < .3, k = claro && L > .1 ? m2(c, [10, 44, 56], .45) : c, t = k.map(Math.round).join();
+    if (t !== faixa) { faixa = t; op.cabecalho.style.setProperty('--pi-faixa', t); op.cabecalho.classList.toggle('no-escuro', claro); }
+  }
   function aplicaLuz() {
-    const e = cam.luz = estadoLuz(), m = (a, b, t) => `rgb(${a.map((v, i) => Math.round(mix(v, b[i], t)))})`, dour = temNorte ? e.quente * lim(e.dia * 1.6, 0, 1) : 0;
+    const e = cam.luz = estadoLuz(), m = (a, b, t) => `rgb(${a.map((v, i) => Math.round(mix(v, b[i], t)))})`, dourado = e => temNorte ? e.quente * lim(e.dia * 1.6, 0, 1) : 0, dour = dourado(e), alto = e => m2(m2([18, 52, 66], [150, 193, 203], e.dia), [139, 176, 188], dourado(e));
+    ceu = alto(e); topo();
+    if (cel && temNorte && diaDe !== luz.mes) { diaDe = luz.mes; el.style.setProperty('--pi-dia', [...Array(15)].map((_, i) => { const e = estadoLuz(5.5 + i); return m(alto(e), [247, 196, 120], dourado(e) * .8); }).join()); } // o trilho da hora mostra o céu daquele mês
     palco.style.setProperty('--pi-ceu', m(m2([18, 52, 66], [150, 193, 203], e.dia), [139, 176, 188], dour)); palco.style.setProperty('--pi-ceu2', m(m2([44, 78, 90], [231, 240, 236], e.dia), [247, 213, 164], dour));
     if (!temNorte) return;
-    const h = Math.floor(luz.hora), mi = Math.round((luz.hora - h) * 60), t = `${h}h${mi ? String(mi).padStart(2, '0') : ''}`; $('.pi-hora output').textContent = t; $('.pi-hora input').setAttribute('aria-valuetext', t);
-    clearTimeout(luzAnim); luzAnim = setTimeout(() => { const alto = sol(luz.mes, luz.hora).alt, b = inst.sol = banhados(P, P.blocos, e.dir).map(c => c.nome); $('.pi-bate').textContent = alto < -.0145 ? (luz.hora < 12 ? 'O sol ainda não nasceu.' : 'O sol já se pôs.') : alto < .035 ? 'O sol está rente ao horizonte.' : b.length ? `Sol direto: ${b.length > 1 ? b.slice(0, -1).join(', ') + ' e ' : ''}${b[b.length - 1]}.` : 'Sem sol direto dentro do apartamento.'; }, 160);
+    const hq = Math.round(luz.hora * 4) / 4, h = Math.floor(hq), mi = Math.round((hq - h) * 60), t = `${h}h${mi ? String(mi).padStart(2, '0') : ''}`; $('.pi-hora output').textContent = t; $('.pi-hora input').setAttribute('aria-valuetext', t);
+    const conta = () => { const alto = sol(luz.mes, luz.hora).alt, bc = banhados(P, P.blocos, e.dir), b = cel ? bc.map(c => c.curto || c.nome).filter((n, i, a) => a.indexOf(n) === i) : bc.map(c => c.nome); inst.sol = bc.map(c => c.nome); $('.pi-bate').textContent = alto < -.0145 ? (luz.hora < 12 ? 'O sol ainda não nasceu.' : 'O sol já se pôs.') : alto < .035 ? 'O sol está rente ao horizonte.' : b.length ? `Sol direto: ${b.length > 1 ? b.slice(0, -1).join(', ') + ' e ' : ''}${b[b.length - 1]}.` : 'Sem sol direto dentro do apartamento.'; };
+    clearTimeout(luzAnim); if (tocando && performance.now() - contou > 300) { conta(); contou = performance.now(); } else luzAnim = setTimeout(conta, 160);
   }
   function m2(a, b, t) { return a.map((v, i) => mix(v, b[i], t)); }
 
   function quadro(agora) {
     suja = 0; if (morto) return;
     if (anim) { const k = anim.dur ? lim((agora - anim.t0) / anim.dur, 0, 1) : 1, s = suave(k); for (const n in anim.para) cam[n] = mix(anim.de[n], anim.para[n], s); if (k < 1) pede(); else anim = null; }
+    if (subiu !== sobe) { const k = calmo.matches ? 1 : lim((agora - sobeDe.t) / 420, 0, 1); subiu = k < 1 ? mix(sobeDe.v, sobe, 1 - (1 - k) ** 3) : sobe; if (k < 1) pede(); } // painel mais alto: o desenho sobe junto
     const { r, u, f } = eixos(), q = enquadra(cam.yaw, cam.pitch), D = q.D / cam.zoom, alvo = [cam.ax, C[1], cam.az]; cam.olho = alvo.map((v, i) => v - f[i] * D);
-    cam.sx = q.sx / cam.zoom; cam.sy = q.sy / cam.zoom; const n = Math.max(.2, D - 14), l = D + 16, a = W / H, pr = new Float32Array([1 / (FOV * a), 0, 0, 0, 0, 1 / FOV, 0, 0, cam.sx, cam.sy, -(l + n) / (l - n), -1, 0, 0, -2 * l * n / (l - n), 0]);
+    const kz = cel ? 1 : cam.zoom; cam.sx = q.sx / cam.zoom + q.lx / kz; cam.sy = q.sy / cam.zoom + q.ly / kz; // no celular o centro é sempre o da área livre
+    const n = Math.max(.2, D - 14), l = D + 16, a = W / H, pr = new Float32Array([1 / (FOV * a), 0, 0, 0, 0, 1 / FOV, 0, 0, cam.sx, cam.sy, -(l + n) / (l - n), -1, 0, 0, -2 * l * n / (l - n), 0]);
     VP = vezes(pr, vista(r, u, f, cam.olho)); cam.D = D; const mpp = 2 * FOV * D / H;
-    palco.style.setProperty('--pi-e', cam.ergue.toFixed(3)); palco.classList.toggle('pi-em3d', cam.ergue > .5);
+    palco.style.setProperty('--pi-e', cam.ergue.toFixed(3)); palco.classList.toggle('pi-em3d', cam.ergue > .5); topo();
     if (pintor) pintor.pinta({ VP, ergue: cam.ergue, traco: mpp * .62, escolhido, moveis: luz.moveis, corPlano: lin('#17616f'), corMarca: COR.sol, ...cam.luz });
     rotulos(); const ns = $('.pi-norte svg'); if (ns) ns.style.rotate = `${d.norte + cam.yaw / GR}deg`;
   }
-  function rotulos() {
-    const pr = palco.getBoundingClientRect(), caixas = $$('.pi-modo,.pi-botoes,.pi-norte,.pi-cartao').map(e => { const r = e.getBoundingClientRect(); return [r.left - pr.left, r.top - pr.top, r.right - pr.left, r.bottom - pr.top]; }), y = .02 + cam.ergue * .25, ordem = P.comodos.map((c, i) => i).sort((a, b) => (b === escolhido) - (a === escolhido) || P.comodos[b].A - P.comodos[a].A);
-    for (const i of ordem) { const c = P.comodos[i], e = rot[i], p = projeta(c.centro[0], y, c.centro[1]), w = e._w || (e._w = e.offsetWidth), h = 24, q = [p[0] - w / 2 - 3, p[1] - h / 2, p[0] + w / 2 + 3, p[1] + h / 2]; const some = q[0] < 4 || q[2] > W - 4 || q[1] < 4 || q[3] > H - 4 || caixas.some(b => q[0] < b[2] && q[2] > b[0] && q[1] < b[3] && q[3] > b[1]); if (!some) caixas.push(q); e.classList.toggle('some', some); e.classList.toggle('on', i === escolhido); e.style.transform = `translate(${p[0].toFixed(1)}px,${p[1].toFixed(1)}px) translate(-50%,-50%)`; }
-    const c = P.comodos[escolhido]; let s = '';
+  function rotulos() { // em tela estreita, só o nome do cômodo tocado; os outros aparecem ao ampliar
+    const pr = palco.getBoundingClientRect(), caixas = $$(cel ? '.pi-modo,.pi-abre-ajustes,.pi-ajustes:not([hidden]),.pi-norte' : '.pi-modo,.pi-botoes,.pi-norte,.pi-cartao').map(e => { const r = e.getBoundingClientRect(); return [r.left - pr.left, r.top - pr.top, r.right - pr.left, r.bottom - pr.top]; }), y = .02 + cam.ergue * .25, ordem = P.comodos.map((c, i) => i).sort((a, b) => (b === escolhido) - (a === escolhido) || P.comodos[b].A - P.comodos[a].A);
+    for (const i of ordem) { const c = P.comodos[i], e = rot[i], w = e._w || (e._w = e.offsetWidth), h = 24, fixo = estreito && i === escolhido, p = projeta(c.centro[0], y, c.centro[1]); if (fixo && cam.zoom < 1.3) { p[0] = lim(p[0], w / 2 + 6, W - w / 2 - 6); p[1] = lim(p[1], folga.t + 8, H - folga.b - 8); } const q = [p[0] - w / 2 - 3, p[1] - h / 2, p[0] + w / 2 + 3, p[1] + h / 2]; const some = !(fixo && cam.zoom < 1.3) && (q[0] < 4 || q[2] > W - 4 || q[1] < 4 || q[3] > H - 4 || (cel && q[1] < folga.t) || caixas.some(b => q[0] < b[2] && q[2] > b[0] && q[1] < b[3] && q[3] > b[1]) || (estreito && i !== escolhido && cam.zoom < 1.3)); if (!some) caixas.push(q); e.classList.toggle('some', some); e.classList.toggle('on', i === escolhido); e.style.transform = `translate(${p[0].toFixed(1)}px,${p[1].toFixed(1)}px) translate(-50%,-50%)`; }
+    const c = P.comodos[escolhido], marcas = []; let s = '';
     if (c && c.med && c.reto) { // cotas do cômodo escolhido, nos lados voltados para quem olha
       const [a, b, x, z] = c.b, yy = .03, o = cam.olho, m = .16, zz = o[2] > (b + z) / 2 ? z - m : b + m, xx = o[0] > (a + x) / 2 ? x - m : a + m;
-      const linha = (p, q, v) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l < 34) return; const n = [-(q[1] - p[1]) / l * 5, (q[0] - p[0]) / l * 5], t = (c.mEsc ? '' : '≈ ') + num(v) + ' m'; let g = Math.atan2(q[1] - p[1], q[0] - p[0]) / GR; if (g > 90) g -= 180; if (g < -90) g += 180; const mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2; s += `<path d="M${p}L${q}M${p[0] - n[0]} ${p[1] - n[1]}L${p[0] + n[0]} ${p[1] + n[1]}M${q[0] - n[0]} ${q[1] - n[1]}L${q[0] + n[0]} ${q[1] + n[1]}"/>`; if (l > 62) s += `<g transform="translate(${mx} ${my}) rotate(${g})"><rect x="${-t.length * 3.9 - 3}" y="-10" width="${t.length * 7.8 + 6}" height="20" rx="3"/><text y="5">${t}</text></g>`; };
+      const linha = (p, q, v) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l < 34) return; const n = [-(q[1] - p[1]) / l * 5, (q[0] - p[0]) / l * 5], t = (c.mEsc ? '' : '≈ ') + num(v) + ' m'; let g = Math.atan2(q[1] - p[1], q[0] - p[0]) / GR; if (g > 90) g -= 180; if (g < -90) g += 180; const mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2; s += `<path d="M${p}L${q}M${p[0] - n[0]} ${p[1] - n[1]}L${p[0] + n[0]} ${p[1] + n[1]}M${q[0] - n[0]} ${q[1] - n[1]}L${q[0] + n[0]} ${q[1] + n[1]}"/>`; if (l > 62) { const r = g * GR, a = t.length * 3.9 + 3; marcas.push([mx, my, Math.abs(Math.cos(r)) * a + Math.abs(Math.sin(r)) * 10, Math.abs(Math.sin(r)) * a + Math.abs(Math.cos(r)) * 10]); s += `<g transform="translate(${mx} ${my}) rotate(${g})"><rect x="${-t.length * 3.9 - 3}" y="-10" width="${t.length * 7.8 + 6}" height="20" rx="3"/><text y="5">${t}</text></g>`; } };
       linha(projeta(a + .03, yy, zz), projeta(x - .03, yy, zz), c.med[0]); linha(projeta(xx, yy, b + .03), projeta(xx, yy, z - .03), c.med[1]);
     }
     cotas.innerHTML = s;
+    if (cel && marcas.length) { // no celular, o nome sai de cima da medida
+      const e = rot[escolhido], m = e.style.transform.match(/-?[\d.]+/g).map(Number), w = e._w / 2 + 3, livre = y => !marcas.some(b => m[0] - w < b[0] + b[2] && m[0] + w > b[0] - b[2] && y - 13 < b[1] + b[3] && y + 13 > b[1] - b[3]), y = [0, -28, 28, -50, 50, -72].map(k => m[1] + k).find(y => y > folga.t + 8 && y < H - folga.b && livre(y));
+      if (y != null) e.style.transform = `translate(${m[0]}px,${y}px) translate(-50%,-50%)`;
+    }
   }
   function vai(para, dur = 1100) { anim = { de: { ...cam }, para, t0: performance.now(), dur: calmo.matches ? 0 : dur }; pede(); }
   const perto = y => base + Math.round((y - base) / (2 * PI)) * 2 * PI;
-  function mostra(m, pula) { modo = m; $$('.pi-modo button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.modo === m))); vai(m ? { ergue: 1, pitch: 50 * GR, yaw: perto(cam.yaw) + .5, zoom: 1, ax: C[0], az: C[2] } : { ergue: 0, pitch: PI / 2, yaw: perto(cam.yaw), zoom: 1, ax: C[0], az: C[2] }, pula ? 0 : 1500); girou = false; }
+  const inteiro = () => ({ zoom: 1, ax: C[0], az: C[2] });
+  const foco = () => { const c = cel && P.comodos[escolhido]; if (!c) return inteiro(); const b = c.b, z = lim(.62 / Math.max((b[2] - b[0]) / (x1 - x0), (b[3] - b[1]) / (z1 - z0)), 1, 1.9), t = lim((z - 1) / .5, 0, 1); return { zoom: z, ax: mix(C[0], (b[0] + b[2]) / 2, t), az: mix(C[2], (b[1] + b[3]) / 2, t) }; }; // no celular a câmera chega perto do cômodo
+  const alturaCel = () => (escolhido < 0 ? 52 : 64) * GR; // de perto, mais de cima, para a parede não esconder o piso
+  function mostra(m, pula, cam2 = foco(), dur = 1500) { modo = m; $$('.pi-modo button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.modo === m))); vai(m ? { ergue: 1, pitch: cel ? alturaCel() : 50 * GR, yaw: perto(cam.yaw) + (estreito ? .3 : .5), ...cam2 } : { ergue: 0, pitch: PI / 2, yaw: perto(cam.yaw), ...cam2 }, pula ? 0 : dur); girou = false; }
   function escolhe(i, foca) {
     escolhido = i === escolhido ? -1 : i; const c = P.comodos[escolhido];
-    $$('.pi-lista button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.c === escolhido))); $$('.pi-reserva polygon').forEach(p => p.classList.toggle('on', +p.dataset.c === escolhido));
-    cartao.innerHTML = c ? `<b>${esc(c.nome)}</b><span>${[c.txtMed, c.txtArea].filter(Boolean).join('<br>')}</span><small>${esc(c.nota)}</small>` : CONVITE; pede();
+    $$('.pi-lista button,.pi-fita button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.c === escolhido))); $$('.pi-reserva polygon').forEach(p => p.classList.toggle('on', +p.dataset.c === escolhido));
+    cartao.innerHTML = c ? cel ? `<b>${esc(c.nome)}</b><span>${[c.txtMed, c.txtArea].filter(Boolean).map(t => `<i>${t}</i>`).join(' ')}</span>${d.comodos[escolhido].nota ? `<small>${esc(c.nota)}</small>` : ''}` : `<b>${esc(c.nome)}</b><span>${[c.txtMed, c.txtArea].filter(Boolean).join('<br>')}</span><small>${esc(c.nota)}</small>` : convite; pede();
+    if (cel) {
+      if (c) { aba('comodos'); const b = $(`.pi-fita [data-c="${escolhido}"]`), f = b.parentNode; f.scrollTo({ left: b.offsetLeft - (f.clientWidth - b.offsetWidth) / 2, behavior: calmo.matches ? 'auto' : 'smooth' }); }
+      cartao.scrollTop = 0; semDica(); el.style.setProperty('--pi-mais', '0px'); el.style.setProperty('--pi-mais', Math.min(120, Math.max(0, cartao.scrollHeight - cartao.clientHeight)) + 'px'); medePainel(); /* observação longa: o painel cresce em vez de cortar o texto */ vai({ ...(anim ? anim.para : {}), ...foco(), ...(modo && !girou ? { pitch: alturaCel() } : {}) }, 800);
+    }
     if (c && op.aoEscolher) op.aoEscolher(c.id, c);
   }
   const gira = (a, p = 0) => { girou = true; const y = (anim && anim.para.yaw != null ? anim.para.yaw : cam.yaw) + a; vai({ ...(anim ? anim.para : {}), yaw: y, ...(p ? { pitch: lim(cam.pitch + p, 22 * GR, PI / 2) } : {}) }, 350); };
@@ -471,8 +519,33 @@ function monta(el, d, op = {}) {
   const prende = () => { const s = cam.zoom > 1.01; cam.ax = s ? lim(cam.ax, x0, x1) : C[0]; cam.az = s ? lim(cam.az, z0, z1) : C[2]; };
   const desliza = (dx, dy) => { const { r, u } = eixos(), k = 2 * FOV * cam.D / H, l = Math.hypot(u[0], u[2]) || 1, sp = Math.max(.35, Math.sin(cam.pitch)); cam.ax -= r[0] * dx * k - u[0] / l * dy * k / sp; cam.az -= r[2] * dx * k - u[2] / l * dy * k / sp; prende(); };
 
+  /* painel do celular */
+  let abrindo = 0;
+  const semDica = () => { const e = $('.pi-dica'); if (e) e.classList.add('foi'); };
+  const mudaHora = h => { luz.hora = h; $('.pi-hora input').value = h; aplicaLuz(); pede(); };
+  function paraDia() { if (!tocando) return; cancelAnimationFrame(tocando); tocando = 0; mudaHora(Math.round(luz.hora * 4) / 4); const b = $('.pi-toca'); if (b) { $('.pi-bate').setAttribute('aria-live', 'polite'); b.innerHTML = ic('toca'); b.setAttribute('aria-label', 'Ver o dia passar'); } }
+  function tocaDia() { // o sol percorre o dia uma vez
+    if (tocando) return paraDia(); const de = luz.hora > 17.25 ? 5.5 : luz.hora, t0 = performance.now(), b = $('.pi-toca'); $('.pi-bate').setAttribute('aria-live', 'off'); b.innerHTML = ic('para'); b.setAttribute('aria-label', 'Parar');
+    const anda = t => { const h = de + Math.max(0, t - t0) / 800; if (h >= 18.5) { mudaHora(18.5); return paraDia(); } mudaHora(h); tocando = requestAnimationFrame(anda); }; tocando = requestAnimationFrame(anda);
+  }
+  function aba(k) {
+    if (!cel) return; const era = $('[role=tab][aria-selected=true]').dataset.aba; if (era === k) return;
+    $$('[role=tab]').forEach(b => { const s = b.dataset.aba === k; b.setAttribute('aria-selected', String(s)); b.tabIndex = s ? 0 : -1; }); $$('[data-painel]').forEach(p => { p.hidden = p.dataset.painel !== k; p.scrollTop = 0; });
+    el.style.setProperty('--pi-mais', '0px'); el.classList.toggle('pi-alto', k === 'sobre'); el.classList.toggle('pi-naluz', k === 'luz'); if (k !== 'luz') paraDia(); if (k !== 'comodos') semDica(); ajustes(false); medePainel();
+    if (k === 'luz' && pintor) { if (escolhido >= 0) escolhe(escolhido); if (temNorte && !modo) mostra(1); else vai({ ...(anim ? anim.para : {}), ...inteiro() }, 600); }
+  }
+  const tapado = () => $('.pi-painel').offsetLeft >= palco.offsetWidth ? 0 : Math.max(0, palco.offsetTop + palco.offsetHeight - $('.pi-painel').offsetTop); // quanto o painel aberto cobre do desenho
+  function medePainel() { sobeDe = { v: subiu, t: performance.now() }; sobe = tapado(); folga.b = sobe && el.classList.contains('pi-alto') ? 14 : 66; if (!sobe && !cam.D) subiu = 0; pede(); }
+  function ajustes(abre) { const b = $('.pi-abre-ajustes'), c = $('.pi-ajustes'); c.hidden = !abre; b.setAttribute('aria-expanded', String(abre)); pede(); }
+  if (cel) {
+    el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.aba) { aba(b.dataset.aba); if (b.classList.contains('pi-rodape')) { const p = $('[data-painel=sobre]'); p.scrollTop = 0; p.focus({ preventScroll: true }); } } else if (b.dataset.passa) { const n = P.comodos.length; escolhe(escolhido < 0 ? (b.dataset.passa > 0 ? 0 : n - 1) : (escolhido + +b.dataset.passa + n) % n); } else if (b.classList.contains('pi-toca')) tocaDia(); else if (b.classList.contains('pi-abre-ajustes')) ajustes($('.pi-ajustes').hidden); }, sinal);
+    $('.pi-abas').addEventListener('keydown', e => { const t = $$('[role=tab]').filter(b => b.offsetParent), i = t.indexOf(document.activeElement), k = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: t.length - 1 }[e.key]; if (k == null) return; e.preventDefault(); const b = t[(k + t.length) % t.length]; aba(b.dataset.aba); b.focus(); }, sinal);
+    $('.pi-ajustes').addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); ajustes(false); $('.pi-abre-ajustes').focus(); } }, sinal);
+    tela.addEventListener('pointerdown', () => { semDica(); ajustes(false); }, sinal);
+  }
+
   /* gestos */
-  const dedos = new Map; let toque = null, ativo = false;
+  let nasce = 0; const dedos = new Map; let toque = null, ativo = false;
   const par = () => { const [a, b] = [...dedos.values()]; return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, d: Math.hypot(a[0] - b[0], a[1] - b[1]), g: Math.atan2(b[1] - a[1], b[0] - a[0]) }; };
   tela.addEventListener('pointerdown', e => { try { tela.setPointerCapture(e.pointerId); } catch (_) {} ativo = true; dedos.set(e.pointerId, [e.clientX, e.clientY]); toque = dedos.size === 1 ? { x: e.clientX, y: e.clientY, andou: 0, pan: e.button === 2 || e.shiftKey } : { ...par(), andou: 99, dois: true }; }, sinal);
   tela.addEventListener('pointermove', e => {
@@ -486,22 +559,29 @@ function monta(el, d, op = {}) {
   tela.addEventListener('pointerleave', () => { if (!dedos.size) ativo = false; }, sinal);
   tela.addEventListener('contextmenu', e => e.preventDefault(), sinal);
   tela.addEventListener('wheel', e => { if (!ativo && !e.ctrlKey) return; const z = lim(cam.zoom * Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0014)), 1, 5); if (z === cam.zoom && !e.ctrlKey) return; e.preventDefault(); anim = null; cam.zoom = z; prende(); pede(); }, { passive: false, signal: fim.signal });
-  tela.addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; const f = { ArrowLeft: () => gira(-.26), ArrowRight: () => gira(.26), ArrowUp: () => modo && gira(0, .16), ArrowDown: () => modo && gira(0, -.16), '+': () => aproxima(1.25), '=': () => aproxima(1.25), '-': () => aproxima(.8), 0: () => mostra(modo) }[e.key]; if (f) { e.preventDefault(); f(); } else if (e.key === 'Escape' && escolhido >= 0) { e.preventDefault(); e.stopPropagation(); escolhe(escolhido); } }, sinal);
-  el.addEventListener('click', e => { const b = e.target.closest('button,polygon'); if (!b) return; if (b.dataset.modo) mostra(+b.dataset.modo); else if (b.dataset.c) escolhe(+b.dataset.c); else if (b.dataset.faz) ({ esq: () => gira(-PI / 6), dir: () => gira(PI / 6), mais: () => aproxima(1.35), menos: () => aproxima(1 / 1.35), quadro: () => mostra(modo) })[b.dataset.faz](); }, sinal);
-  if (temNorte) { $('.pi-hora input').addEventListener('input', e => { luz.hora = +e.target.value; aplicaLuz(); if (!modo) mostra(1); pede(); }, sinal); $('.pi-hora select').addEventListener('change', e => { luz.mes = +e.target.value; aplicaLuz(); if (!modo) mostra(1); pede(); }, sinal); }
+  tela.addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; const f = { ArrowLeft: () => gira(-.26), ArrowRight: () => gira(.26), ArrowUp: () => modo && gira(0, .16), ArrowDown: () => modo && gira(0, -.16), '+': () => aproxima(1.25), '=': () => aproxima(1.25), '-': () => aproxima(.8), 0: () => mostra(modo, false, inteiro()) }[e.key]; if (f) { e.preventDefault(); f(); } else if (e.key === 'Escape' && escolhido >= 0) { e.preventDefault(); e.stopPropagation(); escolhe(escolhido); } }, sinal);
+  el.addEventListener('click', e => { const b = e.target.closest('button,polygon'); if (!b) return; if (b.dataset.modo) mostra(+b.dataset.modo); else if (b.dataset.c) escolhe(+b.dataset.c); else if (b.dataset.faz) ({ esq: () => gira(-PI / 6), dir: () => gira(PI / 6), mais: () => aproxima(1.35), menos: () => aproxima(1 / 1.35), quadro: () => mostra(modo, false, inteiro()) })[b.dataset.faz](); }, sinal);
+  if (temNorte) { $('.pi-hora input').addEventListener('input', e => { paraDia(); clearTimeout(abrindo); cancelAnimationFrame(nasce); luz.hora = +e.target.value; aplicaLuz(); if (!modo) mostra(1); pede(); }, sinal); $('.pi-hora select').addEventListener('change', e => { luz.mes = +e.target.value; aplicaLuz(); if (!modo) mostra(1); pede(); }, sinal); }
   const chave = $('.pi-chave input'); if (chave) chave.addEventListener('change', () => { luz.moveis = chave.checked; pede(); }, sinal);
 
   /* tamanho */
   function mede() { const r = palco.getBoundingClientRect(), w = Math.round(palco.clientWidth || r.width), h = Math.round(palco.clientHeight || r.height); if (!w || !h) return; const k = Math.min(2, devicePixelRatio || 1); W = w; H = h; if (tela.width !== Math.round(w * k) || tela.height !== Math.round(h * k)) { tela.width = Math.round(w * k); tela.height = Math.round(h * k); } cotas.setAttribute('viewBox', `0 0 ${w} ${h}`); rot.forEach(e => e._w = 0);
-    const nb = (h > w * 1.02) !== (z1 - z0 > x1 - x0) && Math.max(h / w, w / h) > 1.02 ? PI / 2 : 0; if (nb !== base) { if (!girou) { cam.yaw += nb - base; if (anim && anim.para.yaw != null) { anim.para.yaw += nb - base; anim.de.yaw += nb - base; } } base = nb; }
+    estreito = w < 480;
+    if (cel) { const cab = op.cabecalho ? op.cabecalho.getBoundingClientRect().bottom - r.top - 4 : 8; folga = { l: 14, r: 14, t: Math.max(8, cab), b: el.classList.contains('pi-alto') && tapado() ? 14 : 66 }; sobe = subiu = tapado(); }
+    else if (estreito) { const q = $('.pi-modo').getBoundingClientRect(), g = $('.pi-botoes').getBoundingClientRect(); folga = { l: 8, r: 8, t: q.bottom - r.top + 6, b: r.bottom - g.top + 6 }; } else { const l = Math.min(70, w * .13) / 2; folga = { l, r: l, t: 75, b: 75 }; }
+    const lw = estreito || cel ? w - folga.l - folga.r : w, lh = estreito || cel ? h - folga.t - folga.b : h, nb = (lh > lw * 1.02) !== (z1 - z0 > x1 - x0) && Math.max(lh / lw, lw / lh) > 1.02 ? PI / 2 : 0; if (nb !== base) { if (!girou) { cam.yaw += nb - base; if (anim && anim.para.yaw != null) { anim.para.yaw += nb - base; anim.de.yaw += nb - base; } } base = nb; }
     if (suja) cancelAnimationFrame(suja); suja = 0; quadro(performance.now()); }
   const ro = new ResizeObserver(mede);
   const inst = { modo: m => mostra(m === '3d' || m === 1 ? 1 : 0), escolhe: c => { const i = P.comodos.findIndex(x => x.id === c); if (i >= 0 && i !== escolhido) escolhe(i); }, desmonta: () => desmonta(el), problemas: P.problemas, cam, sol: [],
-    _fim() { morto = true; fim.abort(); ro.disconnect(); cancelAnimationFrame(suja); clearTimeout(luzAnim); if (pintor) pintor.fim(); el.innerHTML = ''; el.classList.remove('pi', 'pi-livre', 'pi-simples'); } };
+    estado: () => ({ modo: modo ? '3d' : 'planta', hora: luz.hora, mes: luz.mes, comodo: escolhido < 0 ? null : P.comodos[escolhido].id }),
+    _fim() { morto = true; cancelAnimationFrame(tocando); cancelAnimationFrame(nasce); clearTimeout(abrindo); fim.abort(); ro.disconnect(); cancelAnimationFrame(suja); clearTimeout(luzAnim); if (pintor) pintor.fim(); el.innerHTML = ''; el.classList.remove('pi', 'pi-livre', 'pi-simples', 'pi-extra', 'pi-outra', 'pi-cel', 'pi-alto', 'pi-naluz'); } };
   aplicaLuz();
-  const simples = () => { pintor = null; el.classList.add('pi-simples'); tela.remove(); palco.insertAdjacentHTML('afterbegin', planoSVG(P)); $('.pi-lado').insertAdjacentHTML('afterbegin', '<p class="pi-nota">Este aparelho não mostra o modelo em 3D. A planta e a lista de cômodos continuam disponíveis.</p>'); };
+  const simples = () => { pintor = null; el.classList.add('pi-simples'); tela.remove(); palco.insertAdjacentHTML('afterbegin', planoSVG(P)); $(cel ? '[data-painel=sobre]' : '.pi-lado').insertAdjacentHTML('afterbegin', '<p class="pi-nota">Este aparelho não mostra o modelo em 3D. A planta e a lista de cômodos continuam disponíveis.</p>'); };
   try { if (op.sem3d) throw Error('pedido'); pintor = new Pintor(tela, P, d); tela.addEventListener('webglcontextlost', e => e.preventDefault(), sinal); tela.addEventListener('webglcontextrestored', () => { try { pintor = new Pintor(tela, P, d); pede(); } catch (_) { simples(); } }, sinal); } catch (e) { if (!op.sem3d) console.info('PlantaInterativa: desenho simples.', e.message); simples(); }
-  if (pintor) { mede(); ro.observe(palco); if (op.modo === '3d') mostra(1, true); }
+  if (pintor) { mede(); ro.observe(palco); if (op.modo === '3d') mostra(1, true);
+    else if (cel && op.modo !== 'planta') { if (calmo.matches) mostra(1, true); else { // abertura: a planta aparece, se levanta e o sol nasce junto
+      const hora = luz.hora; if (temNorte) mudaHora(5.75);
+      abrindo = setTimeout(() => { if (girou || modo) return temNorte && mudaHora(hora); mostra(1, false, foco(), 2100); if (temNorte) { const t0 = performance.now(), anda = t => { const k = lim((t - t0) / 2300, 0, 1); mudaHora(k < 1 ? mix(5.75, hora, suave(k)) : hora); if (k < 1) nasce = requestAnimationFrame(anda); }; nasce = requestAnimationFrame(anda); } }, 650); } } }
   vivos.set(el, inst); return inst;
 }
 function desmonta(el) { if (el) { const i = vivos.get(el); if (i) { i._fim(); vivos.delete(el); } } else for (const k of [...vivos.keys()]) desmonta(k); }
@@ -515,7 +595,7 @@ function confere(d) {
   P.comodos.forEach((c, i) => {
     if (ids.has(c.id)) r.push(`id repetido: ${c.id}`); ids.add(c.id);
     if (c.medidas && c.reto) { const w = c.b[2] - c.b[0], h = c.b[3] - c.b[1]; if (Math.abs(w - c.medidas[0]) > .06 * w + .02 || Math.abs(h - c.medidas[1]) > .06 * h + .02) r.push(`${c.nome}: desenho ${num(w)} × ${num(h)}, planta ${num(c.medidas[0])} × ${num(c.medidas[1])}`); }
-    if (c.area != null && Math.abs(c.A - c.area) > .08 * c.area) r.push(`${c.nome}: desenho ${num(c.A)} m², planta ${num(c.area)} m²`);
+    if (c.area != null && !d.area_com_paredes && Math.abs(c.A - c.area) > .08 * c.area) r.push(`${c.nome}: desenho ${num(c.A)} m², planta ${num(c.area)} m²`);
     if (!dentro(c.centro[0], c.centro[1], c.contorno)) r.push(`${c.nome}: rótulo fora do cômodo`);
     for (let x = c.b[0] + .1; x < c.b[2]; x += .2) for (let y = c.b[1] + .1; y < c.b[3]; y += .2) if (dentro(x, y, c.contorno)) { const o = P.comodos.findIndex((k, j) => j !== i && dentro(x, y, k.contorno)); if (o > i) { r.push(`${c.nome} e ${P.comodos[o].nome} se sobrepõem`); x = 1e9; break; } }
   });

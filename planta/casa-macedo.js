@@ -2,7 +2,7 @@
    "medidas" e "area" só trazem o que está escrito na planta; os nomes dos cômodos seguem o uso mostrado no desenho. */
 (window.PLANTAS = window.PLANTAS || {})['casa-macedo'] = {
   id: "casa-macedo",
-  nome: "Casa Macedo, tipo A, 4 suítes",
+  nome: "Casa Macêdo, 165 m², 4 suítes",
   tipologia: "Tipo A padrão",
   fonte: {nome:'Moura Dubeux, Casa Macedo, tipo A padrão',url:'https://www.mouradubeux.com.br/ceara/fortaleza/aldeota/casa-macedo',imagem:'https://moura-dubeux-cdn-prod.loomi.com.br/media/files/planta/25_10_24/MD_MCD_26_PLANTA_DO_APTO_TIPO_A_PADRAO_4K.webp',consultado_em:'2026-12-24'},
   area_privativa: null,
