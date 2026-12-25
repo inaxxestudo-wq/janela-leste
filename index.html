@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Janela Leste, imóveis na planta e em obras em Fortaleza (demonstração)</title>
+<meta name="description" content="Demonstração de página para corretores: imóveis de médio e alto padrão na planta ou em construção em Fortaleza, com filtros, comparação e apresentação. Corretora fictícia.">
+<meta name="robots" content="noindex,nofollow">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:title" content="Janela Leste: imóveis na planta e em obras em Fortaleza">
+<meta property="og:description" content="Página de demonstração para corretores, com filtros, comparação e plantas em 3D.">
+<meta property="og:url" content="https://inaxxestudo-wq.github.io/janela-leste/">
+<meta property="og:image" content="https://inaxxestudo-wq.github.io/janela-leste/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="theme-color" content="#0a2c38">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='4' fill='%230a2c38'/%3E%3Cpath d='M6 22a8 8 0 0 1 16 0z' fill='%23f5b73f'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/albert-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/estilo.css">
+<script>document.documentElement.classList.add('js')</script>
+</head>
+<body data-whatsapp="">
+<a class="pular" href="#imoveis">Ir para os imóveis</a>
+<p class="aviso">Demonstração. A corretora é fictícia; os imóveis e preços vêm de anúncios públicos, com a fonte em cada um.</p>
+<header class="topo">
+  <a class="marca" href="#inicio"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M1.5 1.5h25v25h-25z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 22a8 8 0 0 1 16 0z" fill="#f5b73f"/><path d="M14 2v24" stroke="currentColor" stroke-width="1.5"/></svg>Janela Leste</a>
+  <nav aria-label="Seções"><a href="#imoveis">Imóveis</a><a href="#mapa-secao">Mapa</a><a href="#atendimento">No atendimento</a></nav>
+  <button class="bt" data-apresentar-todos>Apresentar</button>
+</header>
+<main>
+<section class="cidade" id="inicio">
+  <span class="sol" aria-hidden="true"></span>
+  <div class="cidade-texto">
+    <h1>A Fortaleza que vem por aí.</h1>
+    <div><p><!--total-->21<!--/total--> empreendimentos na planta ou em construção, em <!--bairros-->7<!--/bairros--> bairros, a partir de <!--minimo-->R$ 358 mil<!--/minimo-->. Arraste o tempo e veja cada prédio ficar pronto na data prevista.</p>
+    <a class="bt" id="hero-ver" href="#imoveis">Ver os imóveis</a></div>
+  </div>
+  <div class="linha-predios" role="region" aria-label="Imóveis em forma de cidade"><ul id="torres"></ul></div>
+  <div class="etiqueta" aria-hidden="true"></div>
+  <div class="praia"><div class="hora"><label for="tempo">Avançar no tempo</label><input type="range" id="tempo" step="1"><output id="tempo-valor" for="tempo"></output></div><p class="prontos"></p></div>
+</section>
+<div class="busca">
+<form class="filtros" aria-label="Filtrar imóveis">
+  <button type="button" class="f-abrir">Filtrar imóveis</button>
+  <div class="f-topo"><span>Filtros</span><button type="button" class="link f-fechar">Fechar</button></div>
+  <div class="f-corpo">
+    <details class="campo" id="f-bairro"><summary>Bairro</summary><div class="painel" id="p-bairro"></div></details>
+    <details class="campo" id="f-preco"><summary>Preço</summary><div class="painel painel-preco"><div class="faixa"><span id="fx-min"></span><span id="fx-max"></span></div><div class="barras" id="barras" aria-hidden="true"></div><div class="duplo"><input type="range" id="p-min" min="0" value="0" aria-label="Preço mínimo"><input type="range" id="p-max" min="0" aria-label="Preço máximo"></div></div></details>
+    <details class="campo" id="f-quartos"><summary>Quartos</summary><div class="painel"><label><input type="radio" name="quartos" value="0" checked>Qualquer número</label><label><input type="radio" name="quartos" value="1">1 ou mais</label><label><input type="radio" name="quartos" value="2">2 ou mais</label><label><input type="radio" name="quartos" value="3">3 ou mais</label><label><input type="radio" name="quartos" value="4">4 ou mais</label></div></details>
+    <details class="campo" id="f-tipo"><summary>Tipo</summary><div class="painel" id="p-tipo"></div></details>
+    <details class="campo" id="f-ent"><summary>Entrega</summary><div class="painel" id="p-ent"></div></details>
+    <details class="campo" id="f-sit"><summary>Situação</summary><div class="painel" id="p-sit"></div></details>
+    <button type="button" class="link f-limpa" data-limpa hidden>Limpar filtros</button>
+  </div>
+  <p class="conta" role="status"></p>
+  <button type="button" class="bt f-ver">Ver imóveis</button>
+</form>
+<section class="lista" id="imoveis">
+  <div class="lista-topo"><h2>Imóveis</h2><div class="ordem"><label for="ordem">Ordenar por</label><select id="ordem"><option value="menor">Menor preço</option><option value="entrega">Entrega mais próxima</option><option value="maior">Maior preço</option><option value="area">Maior área</option><option value="metro">Menor preço por m²</option></select></div></div>
+  <ul class="grade" id="grade"><!--lista--><li class="imovel"><div class="imovel-dados"><h3>Bella Guararapes</h3><p>Guararapes</p><p class="preco">A partir de R$ 358.370</p><p>Na planta, entrega em dez/2030</p><p><a href="https://apto.vc/br/ce/fortaleza/guararapes/bella-guararapes" rel="nofollow">Ver em Apto</a></p></div></li><li class="imovel"><div class="imovel-dados"><h3>J.Studios Silva Paulet</h3><p>Meireles</p><p class="preco">A partir de R$ 419.000</p><p>Na planta, entrega em fev/2031</p><p><a href="https://apto.vc/br/ce/fortaleza/meireles/jstudios-silva-paulet" rel="nofollow">Ver em Apto</a></p></div></li><li class="imovel"><div class="imovel-dados"><h3>Beach Class Macêdo</h3><p>Aldeota</p><p class="preco">A partir de R$ 420.010</p><p>Na planta, entrega em dez/2030</p><p><a href="https://apto.vc/br/ce/fortaleza/aldeota/beach-class-macedo" rel="nofollow">Ver em Apto</a></p></div></li><li class="imovel"><div class="imovel-dados"><h3>Orizon Rooftop</h3><p>Papicu</p><p class="preco">A partir de R$ 479.361</p><p>Na planta, entrega em abr/2029</p><p><a href="https://apto.vc/br/ce/fortaleza/papicu/orizon-rooftop-riva" rel="nofollow">Ver em Apto</a></p></div></li><li class="imovel"><div class="imovel-dados"><h3>BS Beatriz</h3><p>Guararapes</p><p class="preco">A partir de R$ 827.328</p><p>Na planta, entrega em dez/2030</p><p><a href="https://apto.vc/br/ce/fortaleza/guararapes/bs-beatriz" rel="nofollow">Ver em Apto</a></p></div></li><li class="imovel"><div class="imovel-dados"><h3>Now Living</h3><p>Papicu</p><p class="preco">A partir de R$ 843.966</p><p>Em obras, entrega em jun/2029</p><p><a href="https://apto.vc/br/ce/fortaleza/papicu/now-living" rel="nofollow">Ver em Apto</a></p></div></li><li class="imovel"><div class="imovel-dados"><h3>Uptown Residence</h3><p>Dionísio Torres</p><p class="preco">A partir de R$ 901.110</p><p>Em obras, entrega em set/2029</p><p><a href="https://apto.vc/br/ce/fortaleza/dionisio-torres/uptown" rel="nofollow">Ver em Apto</a></p></div></li><li class="imovel"><div class="imovel-dados"><h3>Biosphere Conceito</h3><p>Aldeota</p><p class="preco">A partir de R$ 910.628</p><p>Em obras, entrega em nov/2027</p><p><a href="https://motamachado.com.br/empreendimentos/biosphere-conceito/" rel="nofollow">Ver em Mota Machado</a></p></div></li><li class="imovel"><div class="imovel-dados"><h3>Hortus Park</h3><p>Cocó</p><p class="preco">A partir de R$ 979.732</p><p>Em obras, entrega em out/2027</p><p><a href="https://www.memude.com.br/fortaleza/coco/hortus-park/" rel="nofollow">Ver em MeMude</a></p></div></li><li class="imovel"><div class="imovel-dados"><h3>Atmos Aldeota</h3><p>Aldeota</p><p class="preco">A partir de R$ 1.029.435</p><p>Em obras, entrega em set/2028</p><p><a href="https://apto.vc/br/ce/fortaleza/meireles/atmos-aldeota" rel="nofollow">Ver em Apto</a></p></div></li><li class="imovel"><div class="imovel-dados"><h3>Bothanic Residence</h3><p>Luciano Cavalcante</p><p class="preco">A partir de R$ 1.491.088</p><p>Em obras, entrega em dez/2028</p><p><a href="https://apto.vc/br/ce/fortaleza/engenheiro-luciano-cavalcante/bothanic-residence" rel="nofollow">Ver em Apto</a></p></div></li><li class="imovel"><div class="imovel-dados"><h3>Signa Meireles</h3><p>Meireles</p><p class="preco">A partir de R$ 1.566.944</p><p>Em obras, entrega em mar/2030</p><p><a href="https://apto.vc/br/ce/fortaleza/meireles/signa-meireles" rel="nofollow">Ver em Apto</a></p></div></li><li class="imovel"><div class="imovel-dados"><h3>Granvista</h3><p>Cocó</p><p class="preco">A partir de R$ 2.185.236</p><p>Em obras, entrega em jan/2028</p><p><a href="https://apto.vc/br/ce/fortaleza/coco/granvista" rel="nofollow">Ver em Apto</a></p></div></li><li class="imovel"><div class="imovel-dados"><h3>Casa Macêdo</h3><p>Aldeota</p><p class="preco">A partir de R$ 2.331.311</p><p>Em obras, entrega em set/2029</p><p><a href="https://apto.vc/br/ce/fortaleza/aldeota/casa-macedo" rel="nofollow">Ver em Apto</a></p></div></li><li class="imovel"><div class="imovel-dados"><h3>BS Rubi</h3><p>Cocó</p><p class="preco">A partir de R$ 2.401.061</p><p>Em obras, entrega em dez/2030</p><p><a href="https://apto.vc/br/ce/fortaleza/coco/bs-rubi" rel="nofollow">Ver em Apto</a></p></div></li><li class="imovel"><div class="imovel-dados"><h3>Platinum Condominium</h3><p>Guararapes</p><p class="preco">A partir de R$ 3.131.442</p><p>Em obras, entrega em dez/2027</p><p><a href="https://www.diasdesousa.com.br/empreendimento/platinum/" rel="nofollow">Ver em Dias de Sousa</a></p></div></li><li class="imovel"><div class="imovel-dados"><h3>The Dream</h3><p>Meireles</p><p class="preco">A partir de R$ 3.433.056</p><p>Na planta, entrega em abr/2031</p><p><a href="https://www.memude.com.br/fortaleza/meireles/the-dream/" rel="nofollow">Ver em MeMude</a></p></div></li><li class="imovel"><div class="imovel-dados"><h3>Flora</h3><p>Cocó</p><p class="preco">A partir de R$ 3.597.709</p><p>Em obras, entrega em abr/2028</p><p><a href="https://apto.vc/br/ce/fortaleza/coco/flora" rel="nofollow">Ver em Apto</a></p></div></li><li class="imovel"><div class="imovel-dados"><h3>BS Gold</h3><p>Aldeota</p><p class="preco">A partir de R$ 3.786.665</p><p>Em obras</p><p><a href="https://apto.vc/br/ce/fortaleza/aldeota/bs-gold" rel="nofollow">Ver em Apto</a></p></div></li><li class="imovel"><div class="imovel-dados"><h3>Q Tower</h3><p>Meireles</p><p class="preco">A partir de R$ 4.800.000</p><p>Na planta</p><p><a href="https://www.triunfoimoveis.com/condominio/q-tower" rel="nofollow">Ver em Triunfo Imóveis</a></p></div></li><li class="imovel"><div class="imovel-dados"><h3>Mansão Seara</h3><p>Meireles</p><p class="preco">A partir de R$ 8.279.765</p><p>Em obras, entrega em dez/2030</p><p><a href="https://apto.vc/br/ce/fortaleza/meireles/mansao-seara" rel="nofollow">Ver em Apto</a></p></div></li><!--/lista--></ul>
+  <div class="vazio" id="vazio" hidden><p>Nenhum imóvel reúne tudo isso. Aumente a faixa de preço, o prazo de entrega ou inclua mais bairros.</p><button class="bt" data-limpa>Limpar filtros</button></div>
+</section>
+</div>
+<section class="lugar" id="mapa-secao">
+  <div class="lugar-texto"><h2>Do mar para dentro</h2><p>Toque em um ponto para ver o imóvel. Os filtros também valem aqui. O mapa é um desenho simplificado da cidade.</p><div class="ficha" aria-live="polite">Nenhum ponto escolhido ainda.</div></div>
+  <div id="mapa"></div>
+</section>
+<section class="uso" id="atendimento">
+  <h2>Feita para usar com o cliente ao lado</h2>
+  <ul>
+    <li><h3>Apresente em tela cheia</h3><p>O prédio sobe do desenho, e depois vêm o tamanho e o lugar. Passe com as setas do teclado ou com os botões, no tablet, na TV ou no celular.</p><button class="bt" data-apresentar-todos>Começar a apresentação</button></li>
+    <li><h3>Compare lado a lado</h3><p>Guarde até quatro imóveis e veja preço, metro quadrado e data de entrega na mesma tabela.</p></li>
+    <li><h3>Mande só o que interessa</h3><p>A seleção vira um link. O cliente abre no celular e encontra os imóveis que vocês escolheram, com um botão para falar com você.</p></li>
+  </ul>
+</section>
+</main>
+<footer class="pe">
+  <p class="marca">Janela Leste</p>
+  <div><p>Página de demonstração criada pela Glow Pages. Janela Leste é uma corretora fictícia e não vende nem representa estes imóveis, suas construtoras ou imobiliárias.</p><p>Dados consultados até <!--consulta-->24/12/2026<!--/consulta-->. Preço, área, disponibilidade e data de entrega podem mudar: confirme na fonte. Os prédios são ilustrações: fachada e número de andares podem ser diferentes, e o desenho da obra não mostra o andamento real.</p></div>
+  <details><summary>Fonte de cada imóvel</summary><ul><!--fontes--><li>Atmos Aldeota: <a href="https://apto.vc/br/ce/fortaleza/meireles/atmos-aldeota" target="_blank" rel="noopener nofollow">Apto</a></li><li>BS Beatriz: <a href="https://apto.vc/br/ce/fortaleza/guararapes/bs-beatriz" target="_blank" rel="noopener nofollow">Apto</a></li><li>BS Gold: <a href="https://apto.vc/br/ce/fortaleza/aldeota/bs-gold" target="_blank" rel="noopener nofollow">Apto</a></li><li>BS Rubi: <a href="https://apto.vc/br/ce/fortaleza/coco/bs-rubi" target="_blank" rel="noopener nofollow">Apto</a></li><li>Beach Class Macêdo: <a href="https://apto.vc/br/ce/fortaleza/aldeota/beach-class-macedo" target="_blank" rel="noopener nofollow">Apto</a></li><li>Bella Guararapes: <a href="https://apto.vc/br/ce/fortaleza/guararapes/bella-guararapes" target="_blank" rel="noopener nofollow">Apto</a></li><li>Biosphere Conceito: <a href="https://motamachado.com.br/empreendimentos/biosphere-conceito/" target="_blank" rel="noopener nofollow">Mota Machado</a></li><li>Bothanic Residence: <a href="https://apto.vc/br/ce/fortaleza/engenheiro-luciano-cavalcante/bothanic-residence" target="_blank" rel="noopener nofollow">Apto</a></li><li>Casa Macêdo: <a href="https://apto.vc/br/ce/fortaleza/aldeota/casa-macedo" target="_blank" rel="noopener nofollow">Apto</a></li><li>Flora: <a href="https://apto.vc/br/ce/fortaleza/coco/flora" target="_blank" rel="noopener nofollow">Apto</a></li><li>Granvista: <a href="https://apto.vc/br/ce/fortaleza/coco/granvista" target="_blank" rel="noopener nofollow">Apto</a></li><li>Hortus Park: <a href="https://www.memude.com.br/fortaleza/coco/hortus-park/" target="_blank" rel="noopener nofollow">MeMude</a></li><li>J.Studios Silva Paulet: <a href="https://apto.vc/br/ce/fortaleza/meireles/jstudios-silva-paulet" target="_blank" rel="noopener nofollow">Apto</a></li><li>Mansão Seara: <a href="https://apto.vc/br/ce/fortaleza/meireles/mansao-seara" target="_blank" rel="noopener nofollow">Apto</a></li><li>Now Living: <a href="https://apto.vc/br/ce/fortaleza/papicu/now-living" target="_blank" rel="noopener nofollow">Apto</a></li><li>Orizon Rooftop: <a href="https://apto.vc/br/ce/fortaleza/papicu/orizon-rooftop-riva" target="_blank" rel="noopener nofollow">Apto</a></li><li>Platinum Condominium: <a href="https://www.diasdesousa.com.br/empreendimento/platinum/" target="_blank" rel="noopener nofollow">Dias de Sousa</a></li><li>Q Tower: <a href="https://www.triunfoimoveis.com/condominio/q-tower" target="_blank" rel="noopener nofollow">Triunfo Imóveis</a></li><li>Signa Meireles: <a href="https://apto.vc/br/ce/fortaleza/meireles/signa-meireles" target="_blank" rel="noopener nofollow">Apto</a></li><li>The Dream: <a href="https://www.memude.com.br/fortaleza/meireles/the-dream/" target="_blank" rel="noopener nofollow">MeMude</a></li><li>Uptown Residence: <a href="https://apto.vc/br/ce/fortaleza/dionisio-torres/uptown" target="_blank" rel="noopener nofollow">Apto</a></li><!--/fontes--></ul></details>
+</footer>
+<div class="bandeja" role="region" aria-label="Imóveis guardados" hidden><p></p><button class="link" data-copia>Copiar link</button><button class="bt bt-sol" data-comparar>Comparar</button></div>
+<dialog class="apresenta" aria-labelledby="ap-nome">
+  <div class="palco"></div>
+  <div class="folha"><div class="folha-topo"><p class="posicao"></p>
+    <button class="ic passo" data-passo="-1" aria-label="Imóvel anterior"><svg viewBox="0 0 20 20"><path d="M12.5 4 6.5 10l6 6"/></svg></button><button class="ic passo" data-passo="1" aria-label="Próximo imóvel"><svg viewBox="0 0 20 20"><path d="m7.5 4 6 6-6 6"/></svg></button><button class="ic" data-fecha aria-label="Fechar apresentação"><svg viewBox="0 0 20 20"><path d="m4 4 12 12M16 4 4 16"/></svg></button></div>
+    <div class="folha-corpo"></div></div>
+</dialog>
+<dialog class="caixa" id="comparar" aria-labelledby="cmp-t"><div class="caixa-topo"><h2 id="cmp-t">Sua seleção</h2><button class="ic" data-fecha aria-label="Fechar"><svg viewBox="0 0 20 20"><path d="m4 4 12 12M16 4 4 16"/></svg></button></div><div class="rola" tabindex="0" role="region" aria-label="Tabela de comparação"></div><div class="acoes"><button class="bt" data-visita="">Falar com o corretor</button><button class="bt bt-claro" data-copia>Copiar link</button></div></dialog>
+<dialog class="caixa caixa-planta" aria-labelledby="pl-t"><div class="caixa-topo"><h2 id="pl-t" tabindex="-1"></h2><button class="ic" data-fecha aria-label="Fechar planta"><svg viewBox="0 0 20 20"><path d="m4 4 12 12M16 4 4 16"/></svg></button></div><div class="planta-corpo"></div></dialog>
+<dialog class="caixa pedido" id="pedido" aria-labelledby="ped-t"><div class="caixa-topo"><h2 id="ped-t">Falar com o corretor</h2><button class="ic" data-fecha aria-label="Fechar"><svg viewBox="0 0 20 20"><path d="m4 4 12 12M16 4 4 16"/></svg></button></div><label for="ped-nome">Seu nome</label><input id="ped-nome" autocomplete="given-name" maxlength="60"><p><strong>Mensagem para o corretor</strong></p><p class="recado" aria-live="off"></p><div class="acoes"><button class="bt" id="ped-envia">Copiar mensagem</button></div><p class="nota" id="ped-nota">Nesta demonstração não há número de corretor. Com o número dele, este botão abre a conversa no WhatsApp.</p></dialog>
+<script src="js/dados.js"></script><script src="js/app.js"></script>
+</body>
+</html>
