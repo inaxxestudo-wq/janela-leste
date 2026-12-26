@@ -144,7 +144,7 @@ $('#ordem').addEventListener('change', e => { f.ordem = e.target.value; aplica()
 const campos = $$('.campo'), estreita = matchMedia('(max-width:900px)');
 campos.forEach(c => c.addEventListener('toggle', () => { if (c.open && !estreita.matches) campos.forEach(o => o !== c && (o.open = false)); }));
 document.addEventListener('click', e => { if (!estreita.matches && !e.target.closest('.campo')) campos.forEach(c => c.open = false); });
-const folhaF = v => { form.classList.toggle('aberto', v); document.body.style.overflow = v ? 'hidden' : ''; $$('body>*').forEach(e => { if (!e.contains(form) && e.tagName !== 'SCRIPT') e.inert = v; }); $$('.cidade,.lista,.lugar,.uso').forEach(e => e.inert = v); if (v) $('.f-fechar').focus(); else $('.f-abrir').focus({ preventScroll: true }); };
+const folhaF = v => { form.classList.toggle('aberto', v); document.body.style.overflow = v ? 'hidden' : ''; $$('body>*').forEach(e => { if (!e.contains(form) && e.tagName !== 'SCRIPT') e.inert = v; }); $$('.cidade,.lista,.lugar,.uso').forEach(e => e.inert = v); if (v) $('.f-fechar').focus(); else $('.f-abrir').focus({ preventScroll: true }); acerta(v && form); };
 $('.f-abrir').onclick = () => folhaF(true); $('.f-fechar').onclick = () => folhaF(false); $('.f-ver').onclick = () => { folhaF(false); $('#imoveis').scrollIntoView(); };
 estreita.addEventListener('change', () => form.classList.contains('aberto') && folhaF(false));
 document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (form.classList.contains('aberto')) folhaF(false); const a = campos.find(c => c.open); if (a && !estreita.matches) { a.open = false; $('summary', a).focus(); } });
@@ -262,7 +262,7 @@ function monta(id) {
   <p class="fonte">${i.nota ? `<strong>Atenção:</strong> ${esc(i.nota)}<br>` : ''}${i.construtora ? `Construtora: ${esc(i.construtora)}. ` : ''}Dados de <a href="${esc(i.fonte_url)}" target="_blank" rel="noopener nofollow">${esc(i.fonte_nome)}</a>, consultados em ${i.consultado_em.split('-').reverse().join('/')}. ${i.obra_fonte_url && i.obra_fonte_url !== i.fonte_url ? `Situação da obra conferida no <a href="${esc(i.obra_fonte_url)}" target="_blank" rel="noopener nofollow">site da construtora</a>. ` : ''}Preço, disponibilidade e entrega podem ter mudado. ${i.maps_url ? `<a href="${esc(i.maps_url)}" target="_blank" rel="noopener">Abrir no Google Maps</a>. ` : ''}O desenho é uma ilustração: fachada e número de andares podem ser diferentes, e ele não mostra o andamento da obra.</p>`;
   $('.folha', ap).scrollTop = 0; ap.scrollTop = 0;
 }
-function abre(id, conjunto) { fila = (conjunto || (visiveis.some(i => i.id === id) ? visiveis.map(i => i.id) : I.map(i => i.id))); monta(id); if (!ap.open) { ap.showModal(); document.body.style.overflow = 'hidden'; } $('#ap-nome').focus({ preventScroll: true }); }
+function abre(id, conjunto) { fila = (conjunto || (visiveis.some(i => i.id === id) ? visiveis.map(i => i.id) : I.map(i => i.id))); monta(id); if (!ap.open) { ap.showModal(); document.body.style.overflow = 'hidden'; acerta(ap); } $('#ap-nome').focus({ preventScroll: true }); }
 const passo = d => abre(fila[(fila.indexOf(atual) + d + fila.length) % fila.length], fila);
 const mostraMetro = e => { const c = $('.metros-nome', ap), b = e.target.closest?.('[data-metro]'); if (!c) return; $$('.metros .viu', ap).forEach(x => x.classList.remove('viu')); if (!b) { c.textContent = DICA_METRO; return; } b.classList.add('viu'); const o = por(b.dataset.metro); c.innerHTML = `<b>${esc(o.nome)}</b>, ${esc(o.bairro)}: ${din(m2(o))}`; };
 ap.addEventListener('pointerover', mostraMetro); ap.addEventListener('pointerdown', mostraMetro);
@@ -271,17 +271,37 @@ ap.addEventListener('keydown', e => { if (e.key === 'ArrowRight') passo(1); if (
 
 /* ---------- planta interativa: só carrega quando alguém abre ---------- */
 const dp = $('.caixa-planta'), corpoP = $('.planta-corpo'); let modelo, pedidoP = 0;
-/* No celular a planta toma a tela inteira, e o botão voltar fecha a planta em vez de sair da página. */
-const TELA_CEL = matchMedia('(max-width:859px),(max-height:500px) and (max-width:1000px)'), vp = $('meta[name=viewport]'), vpAntes = vp.content; let naPilha = false, voltando = null;
+/* No celular a planta toma a tela inteira. */
+const TELA_CEL = matchMedia('(max-width:859px),(max-height:500px) and (max-width:1000px)'), vp = $('meta[name=viewport]'), vpAntes = vp.content;
 const titulo = n => { const [a, ...r] = n.split(', '); if (!TELA_CEL.matches) return $('#pl-t').textContent = n; $('#pl-t').innerHTML = `<span>${esc(a)}</span>${r.length ? `<span class="pl-d">${esc(r.join(', '))}</span>` : ''}`; };
 const montaPlanta = (id, estado = {}) => { corpoP.innerHTML = ''; titulo(PLANTAS[id].nome || por(id).nome); const c = $('.caixa-topo', dp); c.removeAttribute('style'); c.classList.remove('no-escuro'); modelo = PlantaInterativa.monta(corpoP, PLANTAS[id], TELA_CEL.matches ? { celular: true, cabecalho: c, ...estado } : estado); modelo.id = id; };
-addEventListener('popstate', () => { if (voltando) { voltando(); voltando = null; return; } if (naPilha) { naPilha = false; if (dp.open) dp.close(); } });
+/* Voltar do celular: cada camada aberta (ficha, planta, comparar, pedido, filtros) vale um passo no histórico.
+   `pilha` são as camadas abertas, da de baixo para a de cima; `nivel` é em que passo o histórico está.
+   Quem abre ou fecha chama `acerta`, que iguala os dois. No computador nada entra no histórico.
+   O passo de baixo fica em 'manual' para o voltar não mexer na rolagem; o de cima, em 'auto', para recarregar no mesmo lugar. */
+let pilha = [], nivel = history.state?.camada || 0, indo = false;
+const aberta = c => c === form ? form.classList.contains('aberto') : c.open, fechaCamada = c => c === form ? folhaF(false) : c.close();
+function acerta(nova) {
+  pilha = pilha.filter(c => c !== nova && aberta(c)); if (nova) pilha.push(nova);
+  if (indo) return;
+  if (pilha.length < nivel) { indo = true; history.go(pilha.length - nivel); }
+  else if (TELA_CEL.matches) while (nivel < pilha.length) { history.scrollRestoration = 'manual'; history.pushState({ camada: ++nivel }, ''); history.scrollRestoration = 'auto'; }
+}
+addEventListener('popstate', e => {
+  const antes = nivel, nosso = indo; nivel = e.state?.camada || 0; indo = true;
+  if (!nosso && nivel < antes) while (pilha.length > nivel) fechaCamada(pilha.pop());
+  indo = false; acerta(); setTimeout(() => { history.scrollRestoration = 'auto'; }, 300);
+});
+$$('dialog').forEach(d => d.addEventListener('close', () => acerta()));
+TELA_CEL.addEventListener('change', () => acerta());
+/* página recarregada com uma camada aberta: ela volta fechada, então o passo sobra */
+addEventListener('load', () => setTimeout(acerta));
 TELA_CEL.addEventListener('change', () => { if (!dp.open || !modelo) return; const { id } = modelo, e = modelo.estado(); modelo.desmonta(); montaPlanta(id, e); if (e.comodo) modelo.escolhe(e.comodo); });
 const carrega = (tag, props) => new Promise((ok, erro) => { const e = Object.assign(document.createElement(tag), props); e.onload = ok; e.onerror = () => { e.remove(); erro(); }; document.head.append(e); });
 async function abrePlanta(id) {
-  const i = por(id), vez = ++pedidoP; if (voltando) await new Promise(ok => { const f = voltando; voltando = () => { f(); ok(); }; }); if (vez !== pedidoP) return;
-  if (TELA_CEL.matches) { history.pushState({ planta: id }, ''); naPilha = true; vp.content = vpAntes + ',viewport-fit=cover'; }
-  titulo(i.nome); corpoP.innerHTML = '<p>Abrindo a planta.</p>'; dp.showModal(); $('#pl-t').focus({ preventScroll: true });
+  const i = por(id), vez = ++pedidoP;
+  if (TELA_CEL.matches) vp.content = vpAntes + ',viewport-fit=cover';
+  titulo(i.nome); corpoP.innerHTML = '<p>Abrindo a planta.</p>'; dp.showModal(); acerta(dp); $('#pl-t').focus({ preventScroll: true });
   try {
     if (!window.PlantaInterativa) await Promise.all([carrega('link', { rel: 'stylesheet', href: 'planta/planta-interativa.css' }), carrega('script', { src: 'planta/planta-interativa.js' })]);
     if (!window.PLANTAS?.[id]) await carrega('script', { src: `planta/${encodeURIComponent(id)}.js` });
@@ -289,7 +309,7 @@ async function abrePlanta(id) {
     montaPlanta(id);
   } catch { if (vez === pedidoP) corpoP.innerHTML = '<p>A planta não abriu. Confira a internet, feche e tente de novo.</p>'; }
 }
-dp.addEventListener('close', () => { pedidoP++; modelo?.desmonta(); modelo = null; corpoP.innerHTML = ''; vp.content = vpAntes; if (naPilha) { naPilha = false; voltando = () => {}; history.back(); } });
+dp.addEventListener('close', () => { pedidoP++; modelo?.desmonta(); modelo = null; corpoP.innerHTML = ''; vp.content = vpAntes; });
 
 /* ---------- seleção, comparação e pedido ---------- */
 const bandeja = $('.bandeja'), cmp = $('#comparar'), ped = $('#pedido');
@@ -310,7 +330,7 @@ const nome = $('#ped-nome'); let pedidos = [];
 const mensagem = () => `Olá! ${nome.value.trim() ? `Sou ${nome.value.trim()}. ` : ''}Tenho interesse em:\n${pedidos.map(i => `${i.nome}, ${i.bairro} (${din(i.preco)})`).join('\n')}\nPode me passar as unidades disponíveis e as condições de pagamento?`;
 const recado = () => { $('.recado', ped).textContent = mensagem(); };
 nome.addEventListener('input', recado);
-const abrePedido = ids => { pedidos = ids.map(por); recado(); ped.showModal(); };
+const abrePedido = ids => { pedidos = ids.map(por); recado(); ped.showModal(); acerta(ped); };
 $('#ped-envia').onclick = () => { const z = document.body.dataset.whatsapp; if (z) open(`https://wa.me/${z}?text=${encodeURIComponent(mensagem())}`, '_blank', 'noopener'); else copia(mensagem(), 'Mensagem copiada. Falta o número do corretor'); };
 if (document.body.dataset.whatsapp) { $('#ped-envia').textContent = 'Abrir no WhatsApp'; $('#ped-nota').hidden = true; }
 
@@ -323,7 +343,7 @@ document.addEventListener('click', e => {
   if (b = d('passo')) return passo(+b.dataset.passo);
   if (b = d('planta')) return abrePlanta(b.dataset.planta);
   if (b = d('visita')) return abrePedido(b.dataset.visita ? [b.dataset.visita] : sel);
-  if (d('comparar')) { tabela(); return cmp.showModal(); }
+  if (d('comparar')) { tabela(); cmp.showModal(); return acerta(cmp); }
   if (d('copia')) return copia(link(), 'Link da seleção copiado');
   if (d('fecha')) return t.closest('dialog').close();
   if (d('apresentar-todos')) return abre(visiveis[0]?.id || I[0].id);
